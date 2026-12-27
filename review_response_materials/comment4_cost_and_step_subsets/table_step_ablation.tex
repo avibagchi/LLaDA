@@ -1,0 +1,19 @@
+\begin{table}[t]
+\centering
+\caption{Watermarking only the last diffusion step of each block, a subset of steps, or all steps. Each block has 25 steps and commits one token per step, so the watermarked fraction is $|S_W|/25$. Completeness uses the length-adaptive threshold ($\alpha=0.01$); the false-positive rate on unwatermarked text is 0.0\%.}
+\label{tab:step_ablation}
+\begin{tabular}{lcccc}
+\toprule
+Steps watermarked & Frac. tokens & Completeness [95\% CI] & Mean score & Median PPL \\
+\midrule
+last step only & 0.04 & 4.0\% [2.0, 7.7] & 1.059 & 8.6 \\
+last 5 steps & 0.20 & 23.5\% [18.2, 29.8] & 1.157 & 8.9 \\
+first 5 steps & 0.20 & 2.0\% [0.8, 5.0] & 1.058 & 7.7 \\
+first 12 steps & 0.48 & 18.0\% [13.3, 23.9] & 1.133 & 7.6 \\
+first 20 steps & 0.80 & 73.0\% [66.5, 78.7] & 1.253 & 7.9 \\
+all 25 steps & 1.00 & 99.0\% [96.4, 99.7] & 1.491 & 9.6 \\
+\midrule
+Unwatermarked & -- & 0.0\% (FPR) & 1.001 & 7.3 \\
+\bottomrule
+\end{tabular}
+\end{table}

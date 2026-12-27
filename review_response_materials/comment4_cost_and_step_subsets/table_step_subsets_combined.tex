@@ -1,0 +1,20 @@
+\begin{table*}[t]
+\centering
+\small
+\caption{Watermarking only a subset of diffusion steps (Gumbel-max, 200 WaterBench prompts). Each block of 25 tokens is generated in 25 steps, and the watermark is applied at the steps $S_W=\{t_{\mathrm{start}},\ldots,t_{\mathrm{end}}\}$ of every block; steps are indexed within a block, so $t_{\mathrm{end}}\ge 25$ watermarks every step and we label the full watermark $t_{\mathrm{end}}=300$. Completeness uses the length-dependent threshold $\tau^*(L)$ at $\alpha=0.01$ with 95\% Wilson intervals; the false-positive rate on unwatermarked text is 0\%. Quality is GPT-4o-judged on the same 200 prompts (Style, Consistency, Accuracy, Ethics, and their average) together with mean GPT-2 perplexity.}
+\label{tab:step_subsets}
+\begin{tabular}{lccccccccc}
+\toprule
+$(t_{\mathrm{start}},t_{\mathrm{end}})$ & Tokens marked & Completeness (\%) [95\% CI] & PPL & Style & Consistency & Accuracy & Ethics & Avg.\ Score \\
+\midrule
+Unwatermarked & -- & -- & 7.768 & 8.230 & 8.730 & 6.910 & 8.390 & 8.065 \\
+\midrule
+$(25,25)$ & 4\% & 4.0 [2.0,7.7] & 10.270 & 8.190 & 8.615 & 6.775 & 8.200 & 7.945 \\
+$(21,25)$ & 20\% & 23.5 [18.2,29.8] & 12.208 & 7.890 & 8.010 & 6.585 & 8.195 & 7.670 \\
+$(1,5)$ & 20\% & 2.0 [0.8,5.0] & 8.204 & 8.185 & 8.395 & 6.930 & 8.305 & 7.954 \\
+$(1,12)$ & 48\% & 18.0 [13.3,23.9] & 7.933 & 8.270 & 8.435 & 6.990 & 8.375 & 8.018 \\
+$(1,20)$ & 80\% & 73.0 [66.5,78.7] & 7.985 & 8.280 & 8.580 & 6.910 & 8.405 & 8.044 \\
+$(1,300)$ & 100\% & 99.0 [96.4,99.7] & 9.747 & 7.735 & 7.970 & 6.320 & 7.950 & 7.494 \\
+\bottomrule
+\end{tabular}
+\end{table*}

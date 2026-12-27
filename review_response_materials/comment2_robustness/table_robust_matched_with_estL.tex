@@ -1,0 +1,30 @@
+\begin{table*}[t]
+\centering
+\caption{Completeness (\%) at a matched false-positive rate of 5\% (threshold set on each method's own edited unwatermarked text). The estimated-$L'$ detector does not know the original length: it uses 5 candidate values $L'\in[L-k,L+k]$ and the minimum permutation $p$-value, with $k=90$.}
+\label{tab:robust_matched_estL}
+\begin{tabular}{llccccccc}
+\toprule
+Edit & $\epsilon$ & Gumbel-max (blind $L'$, $k$) & Gumbel-max (known $L'$, $k$) & Gumbel-max (estimated $L'$, $k$) & CDMArk & DMark & LR-DWM & Gloaguen \\
+\midrule
+Deletion & 0.05 & 87 & 98 & 60 & \textbf{100} & 100 & \textbf{100} & \textbf{100} \\
+ & 0.10 & 81 & 96 & 54 & \textbf{100} & 98 & \textbf{100} & \textbf{100} \\
+ & 0.20 & 82 & 80 & 52 & \textbf{100} & 100 & 98 & \textbf{100} \\
+ & 0.30 & \textbf{100} & 76 & 50 & 99 & 98 & 98 & \textbf{100} \\
+\midrule
+Insertion & 0.05 & 90 & 100 & 68 & \textbf{100} & 100 & \textbf{100} & \textbf{100} \\
+ & 0.10 & 86 & 96 & 63 & \textbf{100} & 100 & \textbf{100} & \textbf{100} \\
+ & 0.20 & 87 & 93 & 49 & \textbf{100} & 100 & \textbf{100} & \textbf{100} \\
+ & 0.30 & 92 & 90 & 82 & \textbf{100} & \textbf{100} & 99 & 99 \\
+\midrule
+Substitution & 0.05 & 87 & \textbf{100} & 78 & \textbf{100} & 100 & \textbf{100} & \textbf{100} \\
+ & 0.10 & 81 & \textbf{100} & 59 & \textbf{100} & 100 & 100 & 100 \\
+ & 0.20 & 72 & \textbf{100} & 67 & 98 & 97 & 98 & \textbf{100} \\
+ & 0.30 & 73 & 98 & 57 & \textbf{98} & 96 & 95 & 98 \\
+\midrule
+Mixed & 0.05 & 82 & 92 & 55 & \textbf{100} & 100 & \textbf{100} & \textbf{100} \\
+ & 0.10 & 76 & 75 & 38 & 100 & 100 & 97 & \textbf{100} \\
+ & 0.20 & 64 & 51 & 22 & \textbf{98} & 88 & 80 & 94 \\
+ & 0.30 & 44 & 34 & 18 & \textbf{96} & 56 & 48 & 76 \\
+\bottomrule
+\end{tabular}
+\end{table*}

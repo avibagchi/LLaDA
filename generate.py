@@ -246,65 +246,78 @@ def generate_pseudo_random_values(position, vocab_size, seed=42, device="cpu"):
     return r_values
 
 
-def apply_aaronson_gumbel_watermark(logits, mask_positions, vocab_size, position_offset=0, seed=42, special_token_ids=None):
+_AARONSON_LOG_R_CACHE = {}
+
+
+def _aaronson_log_r(position, vocab_size, seed, device):
+    """ln r_{position,.} for the position-seeded key; cached since keys repeat across prompts/steps."""
+    key = (int(position), int(vocab_size), int(seed), str(device))
+    v = _AARONSON_LOG_R_CACHE.get(key)
+    if v is None:
+        v = torch.log(generate_pseudo_random_values(position, vocab_size, seed, device=device))
+        _AARONSON_LOG_R_CACHE[key] = v
+    return v
+
+
+def apply_aaronson_gumbel_watermark(logits, mask_positions, vocab_size, position_offset=0, seed=42,
+                                    special_token_ids=None, temperature=None, exclude_special=False):
     """
-    Apply Aaronson's watermarking scheme during generation.
-    At each position t, selects the token that maximizes r_{t,i}^{1/p_{t,i}}.
-    
+    Apply Aaronson's (Gumbel-max) watermarking scheme during generation.
+    At each position t, selects the token that maximizes r_{t,i}^{1/p_{t,i}}, i.e. argmax ln(r_{t,i}) / p_{t,i}.
+
+    With temperature=<T> and exclude_special=False the draw is distributed exactly as the unwatermarked sampler
+    softmax(logits / T) over the full vocabulary (Theorem 1). generate() defaults to the original experiments'
+    behaviour (T=1, special tokens excluded); pass aaronson_use_temperature=True / aaronson_exclude_special=False
+    for the exact sampler.
+
     Args:
         logits: [batch_size, seq_len, vocab_size] - model logits
         mask_positions: [batch_size, seq_len] - boolean mask for positions to watermark
         vocab_size: Size of the vocabulary
         position_offset: Offset to add to position indices (for prompt length)
         seed: Seed for pseudorandom generation
-        special_token_ids: List of token IDs to exclude from watermarking (optional)
-        
+        special_token_ids: token ids to exclude from the candidate set; only used if exclude_special=True
+        temperature: sampling temperature absorbed into p (None or 0 -> temperature 1, the original behaviour)
+        exclude_special: original behaviour of the paper's experiments. If True, special tokens (incl.
+                         <|endoftext|>) can never be sampled, which renormalizes p over the remaining tokens
+                         (so Theorem 1 does not hold exactly) and forces answers to fill the whole window.
+
     Returns:
         watermarked_choices: [batch_size, seq_len] - token choices with watermarking applied
                             (-1 for positions where watermarking is not applied)
-        watermark_confidences: [batch_size, seq_len] - model probability of watermarked token
+        watermark_confidences: [batch_size, seq_len] - probability of the chosen token under p
                                (0.0 for positions where watermarking is not applied)
     """
     batch_size, seq_len, _ = logits.shape
-    
-    # Initialize with -1 (indicating no watermark applied at this position)
     watermarked_choices = torch.full((batch_size, seq_len), -1, dtype=torch.long, device=logits.device)
     watermark_confidences = torch.zeros((batch_size, seq_len), dtype=torch.float32, device=logits.device)
-    
-    # Apply watermarking to each masked position
-    for batch_idx in range(batch_size):
-        for pos in range(seq_len):
-            if mask_positions[batch_idx, pos]:
-                # Compute model probabilities for this position (Fix A)
-                model_probs = F.softmax(logits[batch_idx, pos], dim=-1)  # shape [V]
-                
-                # Generate pseudorandom values for this position (Fix E - using local generator)
-                r_values = generate_pseudo_random_values(
-                    position_offset + pos, vocab_size, seed, device=logits.device
-                )
-                
-                # Compute Aaronson scores: log(r_{t,i}) / p_{t,i} (Fix A)
-                # This is equivalent to maximizing r_{t,i}^{1/p_{t,i}}
-                log_r = torch.log(r_values)
-                watermark_scores = log_r / (model_probs + 1e-8)  # (1/p_i) * log r_i
-                
-                # Exclude special tokens by making them impossible to win (Fix C)
-                if special_token_ids is not None:
-                    for token_id in special_token_ids:
-                        if token_id < vocab_size:
-                            watermark_scores[token_id] = -float("inf")
-                
-                # Select the token with highest Aaronson score (Fix B)
-                i_star = torch.argmax(watermark_scores).item()
-                watermarked_choices[batch_idx, pos] = i_star
-                
-                # Store the model's confidence in this watermarked token
-                watermark_confidences[batch_idx, pos] = model_probs[i_star].item()
-    
+    scale = float(temperature) if temperature else 1.0
+
+    for b in range(batch_size):
+        positions = torch.nonzero(mask_positions[b], as_tuple=False).flatten()
+        if positions.numel() == 0:
+            continue
+        log_r = torch.stack([
+            _aaronson_log_r(position_offset + int(pos), vocab_size, seed, logits.device) for pos in positions
+        ])                                                         # [k, V]
+        probs = F.softmax(logits[b, positions].float() / scale, dim=-1)  # [k, V]
+        scores = log_r / (probs + 1e-8)                            # ln(r) / p
+        if exclude_special and special_token_ids is not None:
+            ids = [t for t in special_token_ids if t < vocab_size]
+            scores[:, ids] = -float("inf")
+        choice = torch.argmax(scores, dim=-1)
+        watermarked_choices[b, positions] = choice
+        watermark_confidences[b, positions] = probs.gather(-1, choice[:, None]).squeeze(-1)
+
     return watermarked_choices, watermark_confidences
 
 
-def calculate_aaronson_watermark_score(generated_tokens, vocab_size=126464, seed=42, special_token_ids=None, position_offset=0):
+# Tokens that terminate an answer: <|endoftext|> (LLaDA eos/padding), <|eot_id|>, plus GPT-2 / LLaMA eos for other models.
+AARONSON_END_TOKEN_IDS = (50256, 2, 126081, 126348)
+
+
+def calculate_aaronson_watermark_score(generated_tokens, vocab_size=126464, seed=42, special_token_ids=None, position_offset=0,
+                                       end_token_ids=AARONSON_END_TOKEN_IDS):
     """
     Calculate the watermark detection score for generated text.
     Uses the formula: sum_{t=1}^{n} ln(1 / (1 - r_{t,i(t)}))
@@ -335,8 +348,8 @@ def calculate_aaronson_watermark_score(generated_tokens, vocab_size=126464, seed
     # Find actual length (stop at EOS token if present)
     actual_length = seq_len
     for i, token in enumerate(tokens):
-        # Check for common EOS tokens: 50256 (GPT-2), 2 (LLaMA), 126081 (LLaDA)
-        if token.item() in [50256, 2, 126081]:
+        # Stop at the first end token: 50256 (GPT-2), 2 (LLaMA), 126081 <|endoftext|> / 126348 <|eot_id|> (LLaDA)
+        if token.item() in end_token_ids:
             actual_length = i
             break
     
@@ -911,7 +924,8 @@ def _should_watermark(i, watermark_steps):
 def generate(model, prompt, steps=128, gen_length=128, block_length=128, temperature=0.,
              cfg_scale=0., remasking='low_confidence', mask_id=126336,
              gamma=0.5, amplification=0.0, vocab_size=126464, watermark_steps=None,
-             special_token_ids=None, watermark_type='green_list', aaronson_seed=42,
+             special_token_ids=None, watermark_type='green_list', aaronson_seed=42, aaronson_exclude_special=True, aaronson_use_temperature=False,
+             aaronson_global_steps=False,
              aaronson_remasking_strategy='original', aaronson_tau_wm=0.2, aaronson_tau_orig=0.01, aaronson_lambda=0.7,
              gloaguen_watermark=None,
              dmark_variant='predictive_bidirectional', dmark_seed=42,
@@ -1067,6 +1081,9 @@ def generate(model, prompt, steps=128, gen_length=128, block_length=128, tempera
                 # - If watermark_steps is int: watermark steps >= watermark_steps (e.g., 295 means steps 295-300)
                 # - If watermark_steps is list: watermark only those specific steps
                 should_apply = False
+                # aaronson_global_steps=True: step index counts all steps across blocks (1..300);
+                # default: index within the current block (1..steps_per_block)
+                gi = (num_block * steps + i) if aaronson_global_steps else i
                 if watermark_steps is None:
                     # Default: only apply at the very last step to preserve quality
                     should_apply = (i == steps - 1)
@@ -1075,11 +1092,11 @@ def generate(model, prompt, steps=128, gen_length=128, block_length=128, tempera
                     # Example: if watermark_steps=295 and steps=300, apply at steps 295, 296, 297, 298, 299, 300
                     # WARNING: Using low watermark_steps (e.g., 200) will degrade quality because the distribution
                     # at intermediate steps is still noisy and far from the final distribution.
-                    should_apply = (i + 1) <= watermark_steps
+                    should_apply = (gi + 1) <= watermark_steps
                 else:
                     # For lists, check if current step is in the list
                     wanted = {s - 1 for s in watermark_steps}
-                    should_apply = i in wanted
+                    should_apply = gi in wanted
                 
                 if should_apply:
                     # Only apply to the current block being generated
@@ -1096,7 +1113,9 @@ def generate(model, prompt, steps=128, gen_length=128, block_length=128, tempera
                     aaronson_choices, aaronson_wm_confidences = apply_aaronson_gumbel_watermark(
                         sampling_logits, current_block_mask, vocab_size, 
                         position_offset=0, seed=aaronson_seed,
-                        special_token_ids=special_token_ids
+                        special_token_ids=special_token_ids,
+                        temperature=temperature if aaronson_use_temperature else None,
+                        exclude_special=aaronson_exclude_special,
                     )
 
             elif watermark_type == 'dmark':

@@ -1,0 +1,36 @@
+\begin{table*}[t]
+\color{blue}
+\centering
+\small
+\caption{Measured cost of the estimated-$L'$ detector (single CPU thread, CPU seconds, fresh process per row), with the asymptotic cost in the top row. A text is scored with $m$ candidates $L'_j=L+o_j$, $o_j$ evenly spaced in $[-k,k]$ (grid spacing $2k/(m-1)$), so $L'=\Theta(L)$. \emph{Key} builds the key scores from one shared set of $L+k$ rows over the vocabulary $\mathcal{V}$; \emph{Detect} runs $m$ alignments; \emph{Calibration} draws $B$ null alignments for each of the $m$ candidates and depends only on $(L',L,k)$, so it is paid once per length and shared across texts. Peak memory is one DP table and does not grow with $m$ or $B$, since candidates are processed sequentially. The bold row is the reference configuration. The last block uses the numbers of null draws of the actual experiments: $B=200$ for the original 5-candidate runs and $B=1000$ for the 19-candidate runs of the revised Table IV; these match the linear extrapolation from $B=20$ to within 2\%.}
+\label{tab:est_cost}
+\begin{tabular}{lrrrr|r|r|r|r}
+\toprule
+ & \textcolor{blue}{$m$} & \textcolor{blue}{$k$} & \textcolor{blue}{$L$} & \textcolor{blue}{$B$} & \textcolor{blue}{Key (s)} & \textcolor{blue}{Detect (s)} & \textcolor{blue}{Calibration (s)} & \textcolor{blue}{Peak mem.\ (MB)} \\
+\midrule
+\textcolor{blue}{Big-O} &  &  &  &  & \textcolor{blue}{$O((L{+}k)\,|\mathcal{V}|)$} & \textcolor{blue}{$O(m\,k\,L\,L')$} & \textcolor{blue}{$O(m\,B\,k\,L\,L')$} & \textcolor{blue}{$O(k\,L\,L')$} \\
+\midrule
+\textcolor{blue}{Grid ($m$)} & \textcolor{blue}{1} & \textcolor{blue}{90} & \textcolor{blue}{300} & \textcolor{blue}{20} & \textcolor{blue}{0.18} & \textcolor{blue}{0.13} & \textcolor{blue}{2.2} & \textcolor{blue}{40} \\
+ & \textcolor{blue}{3} & \textcolor{blue}{90} & \textcolor{blue}{300} & \textcolor{blue}{20} & \textcolor{blue}{0.23} & \textcolor{blue}{0.37} & \textcolor{blue}{6.9} & \textcolor{blue}{81} \\
+ & \textcolor{blue}{\textbf{5}} & \textcolor{blue}{\textbf{90}} & \textcolor{blue}{\textbf{300}} & \textcolor{blue}{\textbf{20}} & \textcolor{blue}{\textbf{0.23}} & \textcolor{blue}{\textbf{0.63}} & \textcolor{blue}{\textbf{11.6}} & \textcolor{blue}{\textbf{82}} \\
+ & \textcolor{blue}{10} & \textcolor{blue}{90} & \textcolor{blue}{300} & \textcolor{blue}{20} & \textcolor{blue}{0.23} & \textcolor{blue}{1.24} & \textcolor{blue}{23.7} & \textcolor{blue}{75} \\
+ & \textcolor{blue}{19} & \textcolor{blue}{90} & \textcolor{blue}{300} & \textcolor{blue}{20} & \textcolor{blue}{0.23} & \textcolor{blue}{2.34} & \textcolor{blue}{44.5} & \textcolor{blue}{75} \\
+ & \textcolor{blue}{37} & \textcolor{blue}{90} & \textcolor{blue}{300} & \textcolor{blue}{20} & \textcolor{blue}{0.23} & \textcolor{blue}{4.56} & \textcolor{blue}{85.8} & \textcolor{blue}{74} \\
+\midrule
+\textcolor{blue}{Budget ($k$)} & \textcolor{blue}{5} & \textcolor{blue}{30} & \textcolor{blue}{300} & \textcolor{blue}{20} & \textcolor{blue}{0.19} & \textcolor{blue}{0.40} & \textcolor{blue}{7.5} & \textcolor{blue}{21} \\
+ & \textcolor{blue}{5} & \textcolor{blue}{60} & \textcolor{blue}{300} & \textcolor{blue}{20} & \textcolor{blue}{0.21} & \textcolor{blue}{0.50} & \textcolor{blue}{9.0} & \textcolor{blue}{37} \\
+ & \textcolor{blue}{5} & \textcolor{blue}{150} & \textcolor{blue}{300} & \textcolor{blue}{20} & \textcolor{blue}{0.26} & \textcolor{blue}{0.87} & \textcolor{blue}{16.9} & \textcolor{blue}{113} \\
+\midrule
+\textcolor{blue}{Length ($L$)} & \textcolor{blue}{5} & \textcolor{blue}{90} & \textcolor{blue}{150} & \textcolor{blue}{20} & \textcolor{blue}{0.14} & \textcolor{blue}{0.23} & \textcolor{blue}{4.4} & \textcolor{blue}{33} \\
+ & \textcolor{blue}{5} & \textcolor{blue}{90} & \textcolor{blue}{500} & \textcolor{blue}{20} & \textcolor{blue}{0.34} & \textcolor{blue}{1.40} & \textcolor{blue}{28.2} & \textcolor{blue}{115} \\
+\midrule
+\textcolor{blue}{Null draws ($B$)} & \textcolor{blue}{5} & \textcolor{blue}{90} & \textcolor{blue}{300} & \textcolor{blue}{10} & \textcolor{blue}{0.23} & \textcolor{blue}{0.63} & \textcolor{blue}{5.8} & \textcolor{blue}{80} \\
+ & \textcolor{blue}{5} & \textcolor{blue}{90} & \textcolor{blue}{300} & \textcolor{blue}{40} & \textcolor{blue}{0.23} & \textcolor{blue}{0.63} & \textcolor{blue}{23.3} & \textcolor{blue}{81} \\
+\midrule
+\textcolor{blue}{Experiment settings} & \textcolor{blue}{5} & \textcolor{blue}{90} & \textcolor{blue}{300} & \textcolor{blue}{200} & \textcolor{blue}{0.22} & \textcolor{blue}{0.63} & \textcolor{blue}{114.2} & \textcolor{blue}{81} \\
+ & \textcolor{blue}{5} & \textcolor{blue}{90} & \textcolor{blue}{300} & \textcolor{blue}{1000} & \textcolor{blue}{0.23} & \textcolor{blue}{0.63} & \textcolor{blue}{573.4} & \textcolor{blue}{78} \\
+ & \textcolor{blue}{19} & \textcolor{blue}{90} & \textcolor{blue}{300} & \textcolor{blue}{200} & \textcolor{blue}{0.23} & \textcolor{blue}{2.33} & \textcolor{blue}{436.4} & \textcolor{blue}{75} \\
+ & \textcolor{blue}{19} & \textcolor{blue}{90} & \textcolor{blue}{300} & \textcolor{blue}{1000} & \textcolor{blue}{0.22} & \textcolor{blue}{2.34} & \textcolor{blue}{2187.3} & \textcolor{blue}{72} \\
+\bottomrule
+\end{tabular}
+\end{table*}
